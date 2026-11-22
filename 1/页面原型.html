@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>校园失物招领平台</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+ 
+  <header class="topbar">
+    <div>
+      <h1>校园失物招领平台</h1>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside>
+      <p class="side-title">页面目录</p>
+      <nav id="pageNav" aria-label="原型页面目录"></nav>
+    </aside>
+
+    <main>
+      <section class="page-meta">
+        <div>
+          <h2 id="pageTitle"></h2>
+        </div>
+      </section>
+
+      <section class="browser" aria-label="页面线框预览">
+        <div class="browser-bar">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="address" id="addressBar"></span>
+        </div>
+        <div class="screen" id="screen" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+  <div class="toast hidden" id="toast" role="status"></div>
+
+  <script>
+    const stateLabels = { normal: "正常", loading: "加载中", empty: "空数据", error: "请求失败", validation: "校验错误" };
+    const groups = [
+      { label: "学生", ids: ["login", "register", "hall", "detail", "claim-create", "publish", "my-items", "edit-item", "my-claims"] },
+      { label: "管理员", ids: ["admin-dashboard", "admin-review"] }
+    ];
+
+    function wireHeader(active = "hall", admin = false) {
+      if (admin) {
+        return `<div class="wire-header">
+          <div class="wire-brand">校园失物招领 · 后台<small>ADMIN CONSOLE</small></div>
+          <div class="wire-nav">
+            ${navButton("统计看板", "admin-dashboard", active === "admin-dashboard")}
+            ${navButton("内容审核", "admin-review", active === "admin-review")}
+            ${navButton("退出", "login")}
+          </div>
+        </div>`;
+      }
+      return `<div class="wire-header">
+        <div class="wire-brand">校园失物招领平台<small>LOST &amp; FOUND ON CAMPUS</small></div>
+        <div class="wire-nav">
+          ${navButton("信息大厅", "hall", active === "hall")}
+          ${navButton("发布信息", "publish", active === "publish")}
+          ${navButton("我的发布", "my-items", active === "my-items")}
+          ${navButton("我的认领", "my-claims", active === "my-claims")}
+          ${navButton("登录/退出", "login")}
+        </div>
+      </div>`;
+    }
+
+    function navButton(text, target, active = false) {
+      return `<button type="button" class="wire-btn ${active ? "primary" : ""}" data-go="${target}">${text}</button>`;
+    }
+
+    function field(label, placeholder, error, textarea = false) {
+      return `<div class="form-item">
+        <label>${label}</label>
+        <div class="input ${textarea ? "textarea" : ""}">${placeholder}</div>
+        ${currentState === "validation" ? `<div class="field-error">${error}</div>` : ""}
+      </div>`;
+    }
+
+    function statePanel(type, customText = "") {
+      if (type === "loading") {
+        return `<div class="state-panel"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton short"></div><h3>数据加载中</h3><p>显示骨架屏，操作按钮暂时禁用，避免重复请求。</p></div>`;
+      }
+      if (type === "empty") {
+        return `<div class="state-panel"><div class="state-symbol">0</div><h3>暂无符合条件的数据</h3><p>${customText || "可清空筛选条件后重试；我的发布空态提供“发布第一条信息”入口。"}</p><div class="button-row"><button class="wire-btn" data-action="reset-state">恢复正常态</button><button class="wire-btn" data-go="publish">发布信息</button></div></div>`;
+      }
+      if (type === "error") {
+        return `<div class="state-panel"><div class="state-symbol">!</div><h3>数据加载失败</h3><p>${customText || "网络或服务暂时异常，请稍后重试；不展示技术堆栈和敏感信息。"}</p><div class="button-row"><button class="wire-btn primary" data-action="reset-state">重新加载</button><button class="wire-btn" data-go="hall">返回信息大厅</button></div></div>`;
+      }
+      return "";
+    }
+
+    function stateful(content, emptyText = "", errorText = "") {
+      if (["loading", "empty", "error"].includes(currentState)) {
+        return statePanel(currentState, currentState === "empty" ? emptyText : errorText);
+      }
+      if (currentState === "validation") {
+        return `<div class="error-summary">提交失败：请检查标记字段，修正后重新提交。</div>${content}`;
+      }
+      return content;
+    }
+
+    function pagination() {
+      return `<div class="pagination"><span class="page-num">上一页</span><span class="page-num current">1</span><span class="page-num">2</span><span class="page-num">3</span><span class="page-num">下一页</span><span style="font-size:10px;color:#777;margin-left:8px;">共 36 条 / 每页 12 条</span></div>`;
+    }
+
+    function itemCard(type, title, location, time) {
+      return `<article class="item-card"><div class="item-image">[物品图片]<br>未上传时显示统一占位图</div><div class="item-body"><span class="tag">${type}</span> <span class="tag">已发布</span><h3>${title}</h3><p>地点：${location}</p><p>时间：${time}</p><div class="button-row"><button class="wire-btn" data-go="detail">查看详情</button></div></div></article>`;
+    }
+
+    function itemForm(edit = false) {
+      return `${field("信息类型 *", "○ 寻物（LOST）　○ 招领（FOUND）", "请选择信息类型")}
+        ${field("标题 *", "例如：图书馆二楼拾到黑色雨伞", "标题为2—100个字符")}
+        ${field("物品分类 *", "下拉选择：证件卡片 / 电子数码 / 书籍文具…", "请选择已启用分类")}
+        ${field("地点 *", "请输入丢失或拾取地点", "请输入地点")}
+        ${field("发生时间 *", "日期时间选择器（不得晚于当前时间）", "发生时间不得晚于当前时间")}
+        ${field("详细描述 *", "填写外观、品牌、特征等；证件号码等敏感信息应部分隐藏", "描述不少于10个字符", true)}
+        <div class="form-item"><label>物品图片（最多5张，每张≤5MB）</label><div class="upload-grid"><div class="upload-box">[上传图片]<br>JPG/PNG/WebP</div><div class="upload-box">[已上传缩略图]<br>可删除/排序</div><div class="upload-box">[图片预览]<br>上传成功可回显</div><div class="upload-box">[空槽位]</div></div>${currentState === "validation" ? `<div class="field-error">第2张图片超过5MB，请重新选择</div>` : ""}</div>
+        <div class="notice">${edit ? "仅待审核或已驳回信息可编辑；已驳回信息提交后重新进入待审核。" : "提交后状态为待审核，审核通过才在大厅公开；上传失败不丢失已填写表单。"}</div>`;
+    }
+
+    const pages = [
+      {
+        id: "login", code: "P01", title: "登录", route: "/login｜游客可访问（guestOnly）", states: ["normal", "validation", "error"],
+        notes: [["入口", "直接访问、注册页返回、路由守卫拦截后携带redirect进入。"], ["成功跳转", "USER回redirect或信息大厅；ADMIN进入统计看板。"], ["加载反馈", "点击登录后按钮显示“登录中”并禁用，防止重复提交。"], ["空/错状态", "无列表空态；账号或密码错误在表单顶部友好提示，不说明具体哪项错误。"], ["校验规则", "账号和密码必填；前端校验格式，后端再次校验并验证用户状态。"], ["安全", "密码使用password控件；失败不暴露账号是否存在；Token由Pinia/Axios接管。"]],
+        render: () => `${wireHeader("login")}<div class="wire-content narrow"><h3 class="wire-title">账号登录</h3><p class="wire-subtitle">登录后可发布信息、提交认领和处理收到的认领。</p>${stateful(`${field("账号 *", "学号 / 工号", "请输入登录账号")}${field("密码 *", "••••••••", "密码为8—20位，且包含字母和数字")}<div class="button-row"><button class="wire-btn primary" data-go="hall">登录（USER演示）</button><button class="wire-btn" data-go="admin-dashboard">登录（ADMIN演示）</button><button class="wire-btn text" data-go="register">没有账号？去注册</button></div>`)}
+        <div class="notice">路由守卫：已登录用户访问本页时，按角色跳转到信息大厅或后台看板。</div></div>`
+      },
+      {
+        id: "register", code: "P02", title: "注册", route: "/register｜游客可访问（guestOnly）", states: ["normal", "validation", "error"],
+        notes: [["入口", "登录页“去注册”或信息大厅受限操作引导。"], ["成功跳转", "注册成功后进入登录页，并提示“注册成功，请登录”。"], ["加载反馈", "提交期间禁用注册按钮，避免重复创建账号。"], ["空/错状态", "无列表空态；账号已存在、服务异常在表单顶部提示并保留已填内容。"], ["校验规则", "账号、昵称、密码、确认密码必填；两次密码一致；手机号选填但须校验格式。"], ["后端约束", "账号唯一，密码bcrypt加密，默认角色USER且状态启用。"]],
+        render: () => `${wireHeader("register")}<div class="wire-content narrow"><h3 class="wire-title">注册校园账号</h3><p class="wire-subtitle">本原型不采集真实信息，线框仅表示字段位置。</p>${stateful(`${field("学号 / 工号 *", "请输入账号", "账号为4—32位字母或数字")}${field("昵称 *", "公开展示的昵称", "昵称为2—20个字符")}${field("手机号（选填）", "仅用于认领联系", "手机号格式不正确")}${field("密码 *", "8—20位，包含字母和数字", "密码强度不符合要求")}${field("确认密码 *", "再次输入密码", "两次输入的密码不一致")}<div class="button-row"><button class="wire-btn primary" data-go="login">提交注册</button><button class="wire-btn text" data-go="login">已有账号？去登录</button></div>`)}</div>`
+      },
+      {
+        id: "hall", code: "P03", title: "失物 / 招领信息大厅", route: "/items｜公开访问", states: ["normal", "loading", "empty", "error"],
+        notes: [["入口", "根路径重定向、登录成功、导航栏“信息大厅”。"], ["页面跳转", "卡片进入P04详情；发布信息进入P06（未登录先进入P01）。"], ["加载态", "保留筛选栏并显示卡片骨架；分页请求期间不重复触发。"], ["空态", "无匹配结果时显示“暂无符合条件的信息”，提供清空筛选与发布入口。"], ["错误态", "查询失败显示重试，保留上次筛选条件；单图失败使用统一占位图。"], ["业务规则", "仅显示PUBLISHED；支持类型、启用分类、关键字和分页组合查询。"]],
+        render: () => `${wireHeader("hall")}<div class="wire-content"><h3 class="wire-title">信息大厅</h3><p class="wire-subtitle">集中检索校园内已审核发布的寻物与招领信息。</p><div class="filter-bar"><div class="input">类型：全部 ▾</div><div class="input">分类：全部 ▾</div><div class="input">关键字：标题 / 描述 / 地点</div><button class="wire-btn primary">搜索</button></div>${stateful(`<div class="card-grid">${itemCard("招领", "黑色折叠雨伞", "图书馆二楼", "11-18 14:20")}${itemCard("寻物", "银色U盘", "教学楼A203", "11-18 10:10")}${itemCard("招领", "蓝色校园卡套", "第一食堂", "11-17 18:30")}</div>${pagination()}`, "未找到匹配的寻物或招领信息，请减少筛选条件。", "信息列表查询失败，筛选条件已保留，请点击重新加载。")}</div>`
+      },
+      {
+        id: "detail", code: "P04", title: "物品信息详情", route: "/items/:id｜公开访问（非公开信息仅本人/管理员）", states: ["normal", "loading", "empty", "error"],
+        notes: [["入口", "信息大厅卡片、我的发布、认领记录和后台审核列表。"], ["页面跳转", "他人已发布招领可进入P05认领；本人信息可返回P07；管理员可从P11进入。"], ["加载态", "图片和详情区域显示骨架，认领按钮在数据返回前禁用。"], ["空态", "信息不存在、已删除或无权查看时显示“信息不可用”，提供返回大厅。"], ["错误态", "接口失败可重试；图片加载失败显示占位图，不影响文字信息。"], ["权限与隐私", "联系方式不公开展示；已下架信息仅本人和管理员可查。"]],
+        render: () => `${wireHeader("hall")}<div class="wire-content"><div class="button-row" style="margin:0 0 15px;"><button class="wire-btn" data-go="hall">← 返回大厅</button><button class="wire-btn text" data-go="admin-review">（管理员）返回审核</button></div>${stateful(`<div class="detail-grid"><div><div class="placeholder detail-image">[物品主图 4:3]<br>支持多张缩略图切换与加载失败占位</div><div class="upload-grid" style="margin-top:9px;"><div class="upload-box">[图1]</div><div class="upload-box">[图2]</div><div class="upload-box">[图3]</div><div class="upload-box">[图4]</div></div></div><div><span class="tag">招领 FOUND</span> <span class="tag">已发布</span><h3 class="wire-title" style="margin-top:12px;">黑色折叠雨伞</h3><div class="meta-list"><div class="meta-row"><span>物品分类</span><strong>衣物配饰</strong></div><div class="meta-row"><span>拾取地点</span><strong>图书馆二楼阅览区</strong></div><div class="meta-row"><span>拾取时间</span><strong>2026-11-18 14:20</strong></div><div class="meta-row"><span>发布编号</span><strong>ITEM-000018</strong></div></div><h4>特征描述</h4><p class="wire-subtitle">黑色折叠伞，伞柄有银色挂绳。具体隐藏特征用于认领时核对。</p><div class="notice">联系方式不公开展示。认领人须填写物品特征，由发布人核实后再约定交接。</div><div class="button-row"><button class="wire-btn primary" data-go="claim-create">申请认领</button><button class="wire-btn" data-go="my-items">（本人）管理此信息</button></div></div></div>`, "该信息不存在、已删除或当前账号无权查看。", "详情请求失败，请点击重新加载；不要重复提交认领。")}</div>`
+      },
+      {
+        id: "claim-create", code: "P05", title: "提交认领申请", route: "/items/:id/claim｜requiresAuth + USER", states: ["normal", "loading", "validation", "error"],
+        notes: [["入口", "P04他人已发布招领详情的“申请认领”。"], ["成功跳转", "提交成功进入P09“我提交的”并显示待处理。"], ["加载态", "提交期间按钮显示处理中并禁用；目标信息先以骨架加载。"], ["空/错状态", "重复认领、信息已完结或无权限时禁止提交并返回详情；网络错误保留表单。"], ["校验规则", "特征说明不少于10字、联系方式必填；凭证图片选填但限制类型和大小。"], ["业务规则", "不能认领本人发布的信息；同一用户对同一信息仅一条记录。"]],
+        render: () => `${wireHeader("my-claims")}<div class="wire-content narrow"><h3 class="wire-title">申请认领：黑色折叠雨伞</h3><p class="wire-subtitle">请提供未公开的物品特征，帮助发布人核实归属。</p>${stateful(`${field("特征与凭证说明 *", "描述品牌、特殊标记、遗失经过等", "说明不少于10个字符", true)}${field("联系方式 *", "手机号或其他可联系渠道", "请输入有效联系方式")}<div class="form-item"><label>凭证图片（选填）</label><div class="upload-grid"><div class="upload-box">[上传凭证]<br>仅1张</div><div class="upload-box">[回显预览]</div></div></div><div class="button-row"><button class="wire-btn primary" data-go="my-claims">提交申请</button><button class="wire-btn" data-go="detail">取消并返回详情</button></div>`)}</div>`
+      },
+      {
+        id: "publish", code: "P06", title: "发布寻物 / 招领信息", route: "/items/publish｜requiresAuth + USER", states: ["normal", "loading", "validation", "error"],
+        notes: [["入口", "导航栏、信息大厅空态或我的发布页。"], ["成功跳转", "提交审核后进入P07我的发布，状态PENDING并提示等待审核。"], ["加载态", "图片上传显示逐张进度；提交时按钮禁用，避免生成重复记录。"], ["空/错状态", "无分类时提示联系管理员；上传或提交失败保留表单，并允许单图重试。"], ["校验规则", "类型、标题、分类、地点、发生时间、描述必填；图片最多5张且可回显。"], ["隐私规则", "提示不要公开完整证件号、银行卡号等敏感信息，审核不通过须说明原因。"]],
+        render: () => `${wireHeader("publish")}<div class="wire-content" style="max-width:850px;margin:auto;"><h3 class="wire-title">发布信息</h3><p class="wire-subtitle">同一线框支持寻物与招领，通过信息类型切换。</p>${stateful(itemForm(false))}<div class="button-row"><button class="wire-btn primary" data-go="my-items">提交审核</button><button class="wire-btn" data-go="hall">取消</button></div></div>`
+      },
+      {
+        id: "my-items", code: "P07", title: "我的发布", route: "/my/items｜requiresAuth + USER", states: ["normal", "loading", "empty", "error"],
+        notes: [["入口", "导航栏、发布成功、编辑成功和认领处理后。"], ["页面跳转", "新建进入P06；待审核/已驳回编辑进入P08；查看进入P04。"], ["加载态", "表格骨架与状态筛选保留，操作按钮暂不可用。"], ["空态", "无发布记录时显示“发布第一条信息”；筛选无结果提供重置。"], ["错误态", "列表、删除或关闭失败均给出明确反馈并刷新最新状态。"], ["操作约束", "仅待审核/已驳回可编辑删除；已发布可关闭；已驳回显示审核意见。"]],
+        render: () => `${wireHeader("my-items")}<div class="wire-content"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:16px;"><div><h3 class="wire-title">我的发布</h3><p class="wire-subtitle" style="margin:0;">维护本人信息并跟踪审核、认领和完结状态。</p></div><button class="wire-btn primary" data-go="publish">＋ 发布信息</button></div><div class="tabs"><button class="tab active">全部</button><button class="tab">待审核</button><button class="tab">已发布</button><button class="tab">已驳回</button><button class="tab">已完结</button></div>${stateful(`<div class="table-wrap"><table><thead><tr><th>信息</th><th>类型/分类</th><th>状态</th><th>更新时间</th><th>审核意见</th><th>操作</th></tr></thead><tbody><tr><td>黑色折叠雨伞</td><td>招领 / 衣物配饰</td><td><span class="tag">待审核</span></td><td>11-20 09:30</td><td>—</td><td><button class="wire-btn" data-go="edit-item">编辑</button><button class="wire-btn" data-action="toast" data-message="原型：待审核信息确认后可删除。">删除</button></td></tr><tr><td>银色U盘</td><td>寻物 / 电子数码</td><td><span class="tag">已驳回</span></td><td>11-19 16:10</td><td>请隐藏完整学号</td><td><button class="wire-btn" data-go="edit-item">修改并重提</button><button class="wire-btn" data-go="detail">查看</button></td></tr><tr><td>蓝色校园卡套</td><td>招领 / 证件卡片</td><td><span class="tag">已发布</span></td><td>11-18 11:20</td><td>审核通过</td><td><button class="wire-btn" data-go="detail">查看</button><button class="wire-btn" data-action="toast" data-message="原型：二次确认后将信息状态改为已完结。">关闭信息</button></td></tr></tbody></table></div>${pagination()}`, "你还没有发布信息，点击“发布第一条信息”开始。", "我的发布加载失败，请重试；不要连续点击删除或关闭。")}</div>`
+      },
+      {
+        id: "edit-item", code: "P08", title: "编辑并重新提交信息", route: "/my/items/:id/edit｜requiresAuth + USER + 本人资源", states: ["normal", "loading", "validation", "error"],
+        notes: [["入口", "P07待审核或已驳回记录的“编辑/修改并重提”。"], ["成功跳转", "保存后回P07；已驳回信息状态重置为PENDING。"], ["加载态", "进入时加载原信息与图片；保存期间禁用按钮并显示进度。"], ["空/错状态", "非本人、状态不可编辑或记录不存在时禁止编辑并返回P07。"], ["校验规则", "与P06一致；保留已通过校验的旧图，可删除、新增和调整顺序。"], ["后端约束", "更新前同时校验记录归属与当前状态，不能只依赖前端隐藏按钮。"]],
+        render: () => `${wireHeader("my-items")}<div class="wire-content" style="max-width:850px;margin:auto;"><h3 class="wire-title">编辑信息</h3><p class="wire-subtitle">当前示例：已驳回｜审核意见：请隐藏完整学号。</p>${stateful(itemForm(true))}<div class="button-row"><button class="wire-btn primary" data-go="my-items">保存并重新提交</button><button class="wire-btn" data-go="my-items">取消</button></div></div>`
+      },
+      {
+        id: "my-claims", code: "P09", title: "我的认领", route: "/my/claims?tab=submitted|received｜requiresAuth + USER", states: ["normal", "loading", "empty", "error"],
+        notes: [["入口", "导航栏、认领提交成功、P04详情相关操作。"], ["页面跳转", "记录可回P04详情；页签只改变查询参数，不新增页面。"], ["加载态", "列表骨架；同意/拒绝/取消期间禁用当前行操作。"], ["空态", "分别提示“尚未提交认领”或“暂未收到认领”，并提供浏览大厅入口。"], ["错误态", "处理失败提示并重新拉取，防止前端状态与数据库不一致。"], ["状态流转", "申请人可取消PENDING；发布人可同意/拒绝；同意使用事务完结信息并拒绝其他待处理申请。"]],
+        render: () => `${wireHeader("my-claims")}<div class="wire-content"><h3 class="wire-title">我的认领</h3><p class="wire-subtitle">在同一页面切换“我提交的”和“我收到的”，保留分页和状态筛选。</p><div class="tabs"><button class="tab ${claimTab === "submitted" ? "active" : ""}" data-action="claim-tab" data-tab="submitted">我提交的</button><button class="tab ${claimTab === "received" ? "active" : ""}" data-action="claim-tab" data-tab="received">我收到的</button></div>${stateful(claimTab === "submitted" ? `<div class="table-wrap"><table><thead><tr><th>目标信息</th><th>认领说明</th><th>状态</th><th>提交时间</th><th>操作</th></tr></thead><tbody><tr><td>黑色折叠雨伞</td><td>伞柄有姓名缩写…</td><td><span class="tag">待处理</span></td><td>11-20 10:00</td><td><button class="wire-btn" data-go="detail">查看详情</button><button class="wire-btn" data-action="toast" data-message="原型：二次确认后可取消待处理申请。">取消申请</button></td></tr><tr><td>蓝色校园卡套</td><td>卡套背面有贴纸…</td><td><span class="tag">已拒绝</span></td><td>11-18 19:00</td><td><button class="wire-btn" data-go="detail">查看详情</button></td></tr></tbody></table></div>` : `<div class="table-wrap"><table><thead><tr><th>我的信息</th><th>申请人</th><th>特征说明</th><th>状态</th><th>操作</th></tr></thead><tbody><tr><td>黑色折叠雨伞</td><td>同学A</td><td>伞柄有姓名缩写…</td><td><span class="tag">待处理</span></td><td><button class="wire-btn" data-action="toast" data-message="原型：同意后，当前申请通过、其他待处理申请拒绝、信息完结，三步在同一事务中完成。">同意</button><button class="wire-btn" data-action="toast" data-message="原型：拒绝前需确认，处理结果对申请人可见。">拒绝</button></td></tr></tbody></table></div><div class="notice">联系方式仅在处理认领所需范围内展示；线下交接由双方自行确认。</div>`, claimTab === "submitted" ? "你尚未提交认领申请，可先去信息大厅浏览。" : "你的发布暂未收到认领申请。", "认领列表加载失败或处理结果未确认，请点击重新加载。")}${pagination()}</div>`
+      },
+      {
+        id: "admin-dashboard", code: "P10", title: "管理员统计看板", route: "/admin/dashboard｜requiresAuth + ADMIN", states: ["normal", "loading", "empty", "error"],
+        notes: [["入口", "管理员登录成功或后台导航“统计看板”。"], ["页面跳转", "待审核卡片可进入P11并自动筛选待审核。"], ["加载态", "统计卡片与两个图表分别显示骨架，接口并行请求。"], ["空态", "无业务数据时图表显示“暂无统计数据”，坐标与图例不伪造数值。"], ["错误态", "单个统计接口失败时该图表独立重试，不影响其他模块。"], ["统计口径", "使用真实items数据：近7日按类型发布趋势折线图、已发布物品分类分布饼图；卡片显示总量/待审核/已发布/已完结。"]],
+        render: () => `${wireHeader("admin-dashboard", true)}<div class="wire-content"><h3 class="wire-title">数据统计看板</h3><p class="wire-subtitle">所有数字与图形在第16周由统计接口返回，此处仅表示布局与统计口径。</p>${stateful(`<div class="stats-grid"><div class="stat-card"><span>信息总量</span><strong>128</strong></div><div class="stat-card"><span>待审核</span><strong>12</strong></div><div class="stat-card"><span>已发布</span><strong>76</strong></div><div class="stat-card"><span>已完结</span><strong>31</strong></div></div><div class="charts-grid"><div class="chart"><h3>图表1｜近7日寻物 / 招领发布趋势</h3><p>折线图：X轴日期，Y轴发布量，双系列LOST/FOUND</p><div class="bars"><span class="bar" style="height:35%"></span><span class="bar" style="height:60%"></span><span class="bar" style="height:45%"></span><span class="bar" style="height:80%"></span><span class="bar" style="height:65%"></span><span class="bar" style="height:90%"></span><span class="bar" style="height:50%"></span></div><p>[ECharts折线图占位]</p></div><div class="chart"><h3>图表2｜已发布物品分类分布</h3><p>饼图：按有效分类统计PUBLISHED数量</p><div class="pie"></div><p>[ECharts饼图与图例占位]</p></div></div>`, "暂无可统计的业务数据；图表显示空态，不使用演示假数据。", "统计接口异常；每个图表可独立重试。")}</div>`
+      },
+      {
+        id: "admin-review", code: "P11", title: "内容审核与信息管理", route: "/admin/items?status=PENDING｜requiresAuth + ADMIN", states: ["normal", "loading", "empty", "error"],
+        notes: [["入口", "后台导航或统计看板待审核卡片。"], ["页面跳转", "查看进入P04；审核操作留在当前页并刷新列表。"], ["加载态", "列表与详情分别加载；审核中禁用通过/驳回按钮。"], ["空态", "待审核为空显示“已处理完毕”；其他筛选无结果提供重置。"], ["错误态", "审核失败不回退为假成功，提示原因并重新拉取当前状态。"], ["权限与流转", "PENDING可通过为PUBLISHED或驳回为REJECTED（意见必填）；PUBLISHED可下架/恢复，所有操作后端校验ADMIN。"]],
+        render: () => `${wireHeader("admin-review", true)}<div class="wire-content"><h3 class="wire-title">内容审核</h3><p class="wire-subtitle">检查敏感信息、图片合规性和描述完整性，记录审核意见。</p><div class="tabs"><button class="tab active">待审核</button><button class="tab">已发布</button><button class="tab">已驳回</button><button class="tab">已下架</button></div>${stateful(`<div class="table-wrap"><table><thead><tr><th>编号/标题</th><th>发布人</th><th>类型</th><th>提交时间</th><th>风险提示</th><th>操作</th></tr></thead><tbody><tr><td>018 / 黑色折叠雨伞</td><td>同学B</td><td>招领</td><td>11-20 09:30</td><td>未发现</td><td><button class="wire-btn" data-go="detail">查看详情</button><button class="wire-btn" data-action="toast" data-message="原型：确认后状态PENDING → PUBLISHED，记录审核人和时间。">通过</button><button class="wire-btn" data-action="toast" data-message="原型：驳回必须填写审核意见，状态PENDING → REJECTED。">驳回</button></td></tr><tr><td>017 / 银色U盘</td><td>同学C</td><td>寻物</td><td>11-20 09:10</td><td>含完整学号</td><td><button class="wire-btn" data-go="detail">查看详情</button><button class="wire-btn">通过</button><button class="wire-btn">驳回</button></td></tr></tbody></table></div>${pagination()}`, "当前没有待审核信息，已全部处理完毕。", "审核列表或操作请求失败，请重试并核对最新状态。")}</div>`
+      },
+
+    ];
+
+    let currentId = location.hash.replace("#", "") || "login";
+    if (!pages.some(page => page.id === currentId)) currentId = "login";
+    let currentState = "normal";
+    let claimTab = "submitted";
+    let toastTimer;
+
+    function renderNav() {
+      const nav = document.getElementById("pageNav");
+      nav.innerHTML = groups.map(group => `<div class="nav-group">${group.label}</div>${group.ids.map(id => {
+        const page = pages.find(item => item.id === id);
+        return `<button class="nav-btn ${id === currentId ? "active" : ""}" data-go="${id}"><span class="nav-code">${page.code}</span><span>${page.title}</span></button>`;
+      }).join("")}`).join("");
+    }
+
+    function render() {
+      const page = pages.find(item => item.id === currentId) || pages[0];
+      document.getElementById("pageTitle").textContent = page.title;
+      document.getElementById("addressBar").textContent = "http://localhost:5173" + (page.route.split("｜")[0].replace(":id", "18"));
+      document.getElementById("screen").innerHTML = page.render();
+      document.title = `${page.code} ${page.title}｜校园失物招领低保真原型`;
+      renderNav();
+    }
+
+    function go(id) {
+      if (!pages.some(page => page.id === id)) return;
+      if (location.hash === `#${id}`) {
+        currentId = id;
+        currentState = "normal";
+        render();
+      } else {
+        location.hash = id;
+      }
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      clearTimeout(toastTimer);
+      toast.textContent = message;
+      toast.classList.remove("hidden");
+      toastTimer = setTimeout(() => toast.classList.add("hidden"), 3600);
+    }
+
+    document.addEventListener("click", event => {
+      const goTarget = event.target.closest("[data-go]");
+      if (goTarget) {
+        go(goTarget.dataset.go);
+        return;
+      }
+      const stateTarget = event.target.closest("[data-state]");
+      if (stateTarget) {
+        currentState = stateTarget.dataset.state;
+        render();
+        return;
+      }
+      const actionTarget = event.target.closest("[data-action]");
+      if (!actionTarget) return;
+      const action = actionTarget.dataset.action;
+      if (action === "reset-state") {
+        currentState = "normal";
+        render();
+      } else if (action === "claim-tab") {
+        claimTab = actionTarget.dataset.tab;
+        currentState = "normal";
+        render();
+      } else if (action === "toast") {
+        showToast(actionTarget.dataset.message);
+      }
+    });
+
+    window.addEventListener("hashchange", () => {
+      currentId = location.hash.replace("#", "") || "login";
+      if (!pages.some(page => page.id === currentId)) currentId = "login";
+      currentState = "normal";
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    render();
+  </script>
+</body>
+</html>
