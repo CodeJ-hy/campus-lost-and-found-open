@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>页面原型（低保真）— 校园失物招领系统</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 60px;
+    background: #ececec;
+    font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+    color: #333;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: #666; font-size: 13px; margin-bottom: 16px; }
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    background: #f7f7f7; border: 1px solid #bbb; border-radius: 6px;
+    padding: 10px 12px; margin-bottom: 18px;
+    display: flex; flex-wrap: wrap; gap: 8px 14px;
+  }
+  nav a { color: #444; font-size: 13px; text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  .legend { font-size: 12px; color: #666; margin-bottom: 18px; }
+  .legend span { margin-right: 16px; }
+  .page {
+    background: #fff; border: 1px solid #bbb; border-radius: 6px;
+    margin-bottom: 26px; overflow: hidden;
+  }
+  .page-head {
+    border-bottom: 1px solid #ccc; padding: 10px 16px; background: #fafafa;
+  }
+  .page-head h2 { font-size: 16px; margin: 0 0 2px; }
+  .page-head code { font-size: 12px; color: #666; }
+  .frame { margin: 16px; border: 1px solid #999; }
+  .frame-bar {
+    background: #eee; border-bottom: 1px solid #ccc; padding: 6px 10px;
+    font-size: 12px; color: #666;
+  }
+  .frame-body { padding: 14px; }
+  .row { display: flex; gap: 12px; }
+  .col { flex: 1; min-width: 0; }
+  .box {
+    border: 1px dashed #aaa; background: #fafafa; border-radius: 4px;
+    padding: 10px; font-size: 13px; color: #666; text-align: center;
+  }
+  .box.tall { height: 120px; display: flex; align-items: center; justify-content: center; }
+  .box.mid { height: 70px; display: flex; align-items: center; justify-content: center; }
+  .box.left { text-align: left; }
+  .box b { color: #333; }
+  .btn {
+    display: inline-block; border: 1px solid #888; background: #eee; color: #333;
+    padding: 5px 16px; border-radius: 4px; font-size: 12px;
+  }
+  .btn.primary { background: #555; border-color: #555; color: #fff; }
+  .tag {
+    display: inline-block; border: 1px solid #bbb; background: #f5f5f5; color: #555;
+    border-radius: 10px; padding: 1px 9px; font-size: 12px; margin-right: 6px;
+  }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card { border: 1px dashed #aaa; border-radius: 4px; padding: 8px; }
+  .card .thumb {
+    height: 74px; background: #eee; border: 1px solid #ddd; margin-bottom: 6px;
+    display: flex; align-items: center; justify-content: center; color: #999; font-size: 12px;
+  }
+  .card .line { font-size: 12px; color: #666; margin-top: 4px; }
+  table.wire { width: 100%; border-collapse: collapse; font-size: 12px; color: #555; }
+  table.wire th, table.wire td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+  table.wire th { background: #f0f0f0; color: #333; }
+  .stat { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .stat .box b { display: block; font-size: 18px; margin-bottom: 2px; }
+  .notes {
+    margin: 0 16px 16px; padding: 8px 12px; background: #fafafa;
+    border-left: 3px solid #888; font-size: 13px; color: #444; line-height: 1.7;
+  }
+  .center { max-width: 420px; margin: 0 auto; }
+  .field { border: 1px solid #aaa; background: #fff; border-radius: 4px; padding: 8px 10px; font-size: 13px; color: #999; margin-bottom: 10px; }
+  .field.area { height: 74px; }
+  .chips { margin: 10px 0; }
+  .pager { text-align: center; margin-top: 12px; font-size: 12px; color: #666; }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .toolbar .field { flex: 1; margin: 0; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .tabs .tab { border: 1px solid #aaa; border-bottom: none; padding: 5px 14px; font-size: 12px; color: #666; background: #f7f7f7; border-radius: 4px 4px 0 0; }
+  .tabs .tab.on { background: #fff; color: #333; font-weight: bold; }
+  .sidebar { width: 180px; border: 1px dashed #aaa; padding: 10px; font-size: 12px; color: #666; }
+  .sidebar div { padding: 5px 0; border-bottom: 1px dashed #ddd; }
+  .muted { color: #999; font-size: 12px; }
+  .divider { border-top: 1px dashed #ccc; margin: 12px 0; }
+  @media (max-width: 760px) {
+    .row { flex-direction: column; }
+    .grid3 { grid-template-columns: 1fr; }
+    .stat { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>页面原型（低保真）—— 校园失物招领系统</h1>
+  <div class="sub">第 12 周设计冻结 · 共 13 个页面 · 标注跳转关系与空态 / 错态 / 加载态</div>
+
+  <nav>
+    <a href="#login">登录</a>
+    <a href="#register">注册</a>
+    <a href="#home">首页</a>
+    <a href="#detail">物品详情</a>
+    <a href="#publish">发布/编辑</a>
+    <a href="#my-items">我的发布</a>
+    <a href="#my-claims">我的认领</a>
+    <a href="#profile">个人中心</a>
+    <a href="#admin-dashboard">数据看板</a>
+    <a href="#admin-audit">内容审核</a>
+    <a href="#admin-items">物品管理</a>
+    <a href="#admin-users">用户管理</a>
+    <a href="#admin-categories">分类管理</a>
+  </nav>
+
+  <div class="legend">
+    <span>虚线框 = 布局区块</span>
+    <span>灰色块 = 图片占位</span>
+    <span>底部说明 = 状态标注</span>
+  </div>
+
+  <!-- 1 登录 -->
+  <section class="page" id="login">
+    <div class="page-head"><h2>1. 登录页</h2><code>/login</code></div>
+    <div class="frame">
+      <div class="frame-bar">校园失物招领 · 登录</div>
+      <div class="frame-body">
+        <div class="center">
+          <div class="box mid"><b>🎒 校园失物招领</b></div>
+          <div class="muted" style="text-align:center;margin:8px 0 14px;">让每一件失物都能回家</div>
+          <div class="field">用户名</div>
+          <div class="field">密码</div>
+          <div style="text-align:center;margin:14px 0 8px;"><span class="btn primary">登 录</span></div>
+          <div class="muted" style="text-align:center;">还没有账号？立即注册 ｜ 演示账号：admin / alice</div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      加载态：登录按钮 loading，禁止重复提交。<br />
+      错态：用户名或密码错误 → 顶部红色提示；账号被禁用 → 提示联系管理员。<br />
+      交互：登录成功若有 redirect 参数则回跳原页面，否则进入首页。
+    </div>
+  </section>
+
+  <!-- 2 注册 -->
+  <section class="page" id="register">
+    <div class="page-head"><h2>2. 注册页</h2><code>/register</code></div>
+    <div class="frame">
+      <div class="frame-bar">校园失物招领 · 注册</div>
+      <div class="frame-body">
+        <div class="center">
+          <div class="field">用户名</div>
+          <div class="field">昵称</div>
+          <div class="field">手机号</div>
+          <div class="field">密码</div>
+          <div class="field">确认密码</div>
+          <div style="text-align:center;margin:14px 0 8px;"><span class="btn primary">注 册</span></div>
+          <div class="muted" style="text-align:center;">已有账号？返回登录</div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      校验态：前端 Element Plus 规则（长度、手机号、两次密码一致）+ 后端 express-validator 双层校验，错误字段下方红字提示；注册成功跳登录页。
+    </div>
+  </section>
+
+  <!-- 3 首页 -->
+  <section class="page" id="home">
+    <div class="page-head"><h2>3. 首页（列表）</h2><code>/</code></div>
+    <div class="frame">
+      <div class="frame-bar">顶栏：Logo ｜ 首页 ｜ 发布信息 ｜ 我的发布 ｜ 我的认领 ｜ 后台管理（管理员） ｜ 用户菜单</div>
+      <div class="frame-body">
+        <div class="box mid" style="margin-bottom:12px;">
+          <div style="width:100%;">
+            <div style="font-size:15px;color:#333;margin-bottom:8px;"><b>校园失物招领平台</b> · 让每一件失物都能找到回家的路</div>
+            <div class="field" style="margin:0;">搜索物品名称、描述、地点…… ［搜索］</div>
+          </div>
+        </div>
+        <div class="chips">
+          <span class="tag">全部</span><span class="tag">寻物启事</span><span class="tag">失物招领</span>
+          <span class="tag">全部分类</span><span class="tag">电子产品</span><span class="tag">证件卡片</span><span class="tag">钥匙</span><span class="tag">书籍文具</span>
+        </div>
+        <div class="grid3">
+          <div class="card">
+            <div class="thumb">图片占位</div>
+            <div class="line"><b>物品标题</b> ［寻物/招领］</div>
+            <div class="line">描述两行截断……</div>
+            <div class="line">分类 · 地点 · 浏览量</div>
+          </div>
+          <div class="card">
+            <div class="thumb">图片占位</div>
+            <div class="line"><b>物品标题</b> ［寻物/招领］</div>
+            <div class="line">描述两行截断……</div>
+            <div class="line">分类 · 地点 · 浏览量</div>
+          </div>
+          <div class="card">
+            <div class="thumb">图片占位</div>
+            <div class="line"><b>物品标题</b> ［寻物/招领］</div>
+            <div class="line">描述两行截断……</div>
+            <div class="line">分类 · 地点 · 浏览量</div>
+          </div>
+        </div>
+        <div class="pager">&lt; 1 2 3 &gt; 每页 9 条</div>
+      </div>
+    </div>
+    <div class="notes">
+      加载态：卡片区域 v-loading。<br />
+      空态：el-empty「暂无相关信息」。<br />
+      错态：请求失败 → 全局 toast；未登录点击受限入口 → 跳登录并携带 redirect。
+    </div>
+  </section>
+
+  <!-- 4 详情 -->
+  <section class="page" id="detail">
+    <div class="page-head"><h2>4. 物品详情</h2><code>/item/:id</code></div>
+    <div class="frame">
+      <div class="frame-bar">← 返回 ｜ 物品详情</div>
+      <div class="frame-body">
+        <div class="row">
+          <div class="col">
+            <div class="box tall">图片画廊（无图显示占位图标）</div>
+          </div>
+          <div class="col">
+            <div style="margin-bottom:8px;">
+              <span class="tag">寻物 / 招领</span><span class="tag">状态</span><span class="tag">分类</span>
+            </div>
+            <div class="box left" style="margin-bottom:8px;text-align:left;">
+              发布者 ｜ 联系方式 ｜ 地点<br />发布时间 ｜ 更新时间 ｜ 浏览量
+            </div>
+            <div class="box left" style="margin-bottom:8px;text-align:left;">详细描述……</div>
+            <div class="box left" style="margin-bottom:8px;text-align:left;">认领申请列表（仅发布者 / 管理员可见）</div>
+            <div>
+              <span class="btn primary">我要认领</span>
+              <span class="btn">标记已认领</span>
+              <span class="btn">关闭</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      加载态：v-loading；空态：图片占位、认领列表 el-empty；错态：物品不存在 → 404，认领自己发布 → 提示「不能认领自己的物品」。<br />
+      交互：认领弹窗填写说明与联系方式；发布者可查看认领申请并通过 / 驳回。
+    </div>
+  </section>
+
+  <!-- 5 发布 -->
+  <section class="page" id="publish">
+    <div class="page-head"><h2>5. 发布 / 编辑信息</h2><code>/publish</code></div>
+    <div class="frame">
+      <div class="frame-bar">发布信息</div>
+      <div class="frame-body">
+        <div class="row">
+          <div class="col" style="max-width:560px;">
+            <div class="box left" style="text-align:left;margin-bottom:10px;">信息类型：○ 我丢了东西（寻物）　○ 我捡到东西（招领）</div>
+            <div class="field">分类（下拉选择）</div>
+            <div class="field">物品名称 / 标题</div>
+            <div class="field area">详细描述……</div>
+            <div class="field">丢失 / 拾取地点</div>
+            <div class="field">联系方式</div>
+            <div class="box left" style="text-align:left;">图片上传区：选择图片（≤6 张，单张 ≤2MB），支持预览与删除</div>
+            <div style="margin-top:12px;"><span class="btn primary">提交发布</span> <span class="btn">取消</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      加载态：上传中按钮 loading。<br />
+      错态：图片超过 2MB →「图片不能超过 2MB」；必填项缺失 → 字段校验提示。<br />
+      交互：提交成功后进入「我的发布」，新信息状态为待审核。
+    </div>
+  </section>
+
+  <!-- 6 我的发布 -->
+  <section class="page" id="my-items">
+    <div class="page-head"><h2>6. 我的发布</h2><code>/my/items</code></div>
+    <div class="frame">
+      <div class="frame-bar">我的发布 ｜ ＋ 发布新信息</div>
+      <div class="frame-body">
+        <table class="wire">
+          <tr><th>标题</th><th>类型</th><th>分类</th><th>状态</th><th>浏览</th><th>时间</th><th>操作</th></tr>
+          <tr><td>示例物品 A</td><td>寻物</td><td>电子产品</td><td>已发布</td><td>42</td><td>06-18</td><td>查看 编辑 已认领 删除</td></tr>
+          <tr><td>示例物品 B</td><td>招领</td><td>证件卡片</td><td>待审核</td><td>0</td><td>06-19</td><td>查看 编辑 删除</td></tr>
+        </table>
+        <div class="pager">&lt; 1 2 &gt;</div>
+      </div>
+    </div>
+    <div class="notes">
+      空态：无数据 → 空表格提示；错态：操作失败 → toast；加载态：v-loading。<br />
+      交互：删除 / 标记已认领需二次确认；仅本人可操作，管理员可删除。
+    </div>
+  </section>
+
+  <!-- 7 我的认领 -->
+  <section class="page" id="my-claims">
+    <div class="page-head"><h2>7. 我的认领</h2><code>/my/claims</code></div>
+    <div class="frame">
+      <div class="frame-bar">我的认领申请</div>
+      <div class="frame-body">
+        <div class="row" style="margin-bottom:10px;">
+          <div class="box" style="width:110px;height:70px;">缩略图</div>
+          <div class="col box left" style="text-align:left;">
+            <b>物品标题</b>　<span class="tag">待处理 / 已通过 / 已驳回</span><br />
+            认领说明……<br /><span class="muted">申请时间</span>
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <div class="box" style="width:110px;height:70px;">缩略图</div>
+          <div class="col box left" style="text-align:left;">
+            <b>物品标题</b>　<span class="tag">已通过</span><br />
+            认领说明……<br /><span class="muted">申请时间</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">空态：el-empty「暂无认领申请」；加载态：v-loading；错态：请求失败 toast。</div>
+  </section>
+
+  <!-- 8 个人中心 -->
+  <section class="page" id="profile">
+    <div class="page-head"><h2>8. 个人中心</h2><code>/profile</code></div>
+    <div class="frame">
+      <div class="frame-bar">个人中心</div>
+      <div class="frame-body">
+        <div class="row">
+          <div class="sidebar">
+            <div><b>头像 / 昵称 / 角色</b></div>
+            <div>基本资料</div>
+            <div>修改密码</div>
+          </div>
+          <div class="col">
+            <div class="field">头像上传</div>
+            <div class="field">昵称</div>
+            <div class="field">手机号</div>
+            <div style="margin:10px 0;"><span class="btn primary">保存修改</span></div>
+            <div class="divider"></div>
+            <div class="field">原密码</div>
+            <div class="field">新密码</div>
+            <div class="field">确认新密码</div>
+            <div><span class="btn primary">确认修改</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">加载态：保存 / 修改按钮 loading；错态：原密码错误、两次密码不一致 → 字段提示。</div>
+  </section>
+
+  <!-- 9 数据看板 -->
+  <section class="page" id="admin-dashboard">
+    <div class="page-head"><h2>9. 后台 - 数据看板</h2><code>/admin/dashboard</code></div>
+    <div class="frame">
+      <div class="frame-bar">后台管理：数据看板 ｜ 内容审核 ｜ 物品管理 ｜ 用户管理 ｜ 分类管理</div>
+      <div class="frame-body">
+        <div class="stat" style="margin-bottom:12px;">
+          <div class="box"><b>用户数</b>统计</div>
+          <div class="box"><b>信息数</b>统计</div>
+          <div class="box"><b>待审核</b>统计</div>
+          <div class="box"><b>已认领</b>统计</div>
+          <div class="box"><b>总浏览量</b>统计</div>
+        </div>
+        <div class="row" style="margin-bottom:12px;">
+          <div class="col box tall">各分类柱状图</div>
+          <div class="col box tall">状态分布饼图</div>
+        </div>
+        <div class="row">
+          <div class="col box tall">近 7 天趋势折线图</div>
+          <div class="col box tall">寻物 / 招领占比饼图</div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">加载态：图表区域 loading；错态：接口失败 toast；仅管理员可访问（守卫拦截）。</div>
+  </section>
+
+  <!-- 10 内容审核 -->
+  <section class="page" id="admin-audit">
+    <div class="page-head"><h2>10. 后台 - 内容审核</h2><code>/admin/audit</code></div>
+    <div class="frame">
+      <div class="frame-bar">后台管理 · 内容审核</div>
+      <div class="frame-body">
+        <table class="wire">
+          <tr><th>封面</th><th>标题 / 描述</th><th>分类 / 地点</th><th>发布者</th><th>操作</th></tr>
+          <tr><td>占位</td><td>待审核标题<br /><span class="muted">描述摘要……</span></td><td>电子产品 / 图书馆</td><td>Alice</td><td>［通过］ ［驳回，填原因］</td></tr>
+          <tr><td>占位</td><td>待审核标题<br /><span class="muted">描述摘要……</span></td><td>证件卡片 / 食堂</td><td>Bob</td><td>［通过］ ［驳回，填原因］</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="notes">空态：暂无待审核内容；加载态：v-loading；操作后刷新列表并 toast 结果。</div>
+  </section>
+
+  <!-- 11 物品管理 -->
+  <section class="page" id="admin-items">
+    <div class="page-head"><h2>11. 后台 - 物品管理</h2><code>/admin/items</code></div>
+    <div class="frame">
+      <div class="frame-bar">后台管理 · 物品管理</div>
+      <div class="frame-body">
+        <div class="toolbar">
+          <div class="field">搜索标题 / 描述</div>
+          <span class="btn">搜索</span>
+        </div>
+        <table class="wire">
+          <tr><th>ID</th><th>标题</th><th>类型</th><th>分类</th><th>发布者</th><th>状态</th><th>时间</th><th>操作</th></tr>
+          <tr><td>1</td><td>示例标题</td><td>寻物</td><td>电子产品</td><td>Alice</td><td>已发布</td><td>06-18</td><td>查看 删除</td></tr>
+          <tr><td>2</td><td>示例标题</td><td>招领</td><td>钥匙</td><td>Bob</td><td>已认领</td><td>06-19</td><td>查看 删除</td></tr>
+        </table>
+        <div class="pager">&lt; 1 2 3 &gt;</div>
+      </div>
+    </div>
+    <div class="notes">加载态：v-loading；空态：空表格；操作列固定右侧；删除需二次确认。</div>
+  </section>
+
+  <!-- 12 用户管理 -->
+  <section class="page" id="admin-users">
+    <div class="page-head"><h2>12. 后台 - 用户管理</h2><code>/admin/users</code></div>
+    <div class="frame">
+      <div class="frame-bar">后台管理 · 用户管理</div>
+      <div class="frame-body">
+        <div class="toolbar">
+          <div class="field">搜索用户名 / 昵称</div>
+          <span class="btn">搜索</span>
+        </div>
+        <table class="wire">
+          <tr><th>用户</th><th>手机号</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th></tr>
+          <tr><td>Alice同学</td><td>139****0001</td><td>普通用户</td><td>［启用 开关］</td><td>06-01</td><td>设为管理员</td></tr>
+          <tr><td>Bob同学</td><td>139****0002</td><td>管理员</td><td>［启用 开关］</td><td>06-02</td><td>设为普通用户</td></tr>
+        </table>
+        <div class="pager">&lt; 1 2 &gt;</div>
+      </div>
+    </div>
+    <div class="notes">状态 Switch 启用 / 禁用，角色切换需二次确认；加载态 v-loading；错态 toast。</div>
+  </section>
+
+  <!-- 13 分类管理 -->
+  <section class="page" id="admin-categories">
+    <div class="page-head"><h2>13. 后台 - 分类管理</h2><code>/admin/categories</code></div>
+    <div class="frame">
+      <div class="frame-bar">后台管理 · 分类管理</div>
+      <div class="frame-body">
+        <div style="margin-bottom:10px;"><span class="btn primary">＋ 新增分类</span></div>
+        <table class="wire">
+          <tr><th>ID</th><th>图标</th><th>名称</th><th>排序</th><th>状态</th><th>操作</th></tr>
+          <tr><td>1</td><td>💻</td><td>电子产品</td><td>1</td><td>启用</td><td>编辑 删除</td></tr>
+          <tr><td>2</td><td>🪪</td><td>证件卡片</td><td>2</td><td>启用</td><td>编辑 删除</td></tr>
+          <tr><td>3</td><td>🔑</td><td>钥匙</td><td>3</td><td>启用</td><td>编辑 删除</td></tr>
+        </table>
+        <div class="box left" style="margin-top:12px;text-align:left;">
+          新增 / 编辑弹窗：图标［　］ 名称［　］ 排序［　］　［取消］［保存］
+        </div>
+      </div>
+    </div>
+    <div class="notes">错态：分类名称重复 → 提示；删除被物品引用的分类 → 禁止并提示；加载态 v-loading。</div>
+  </section>
+
+  <div class="legend" style="margin-top:8px;">
+    <span>全局：404 页、统一异常处理、401 跳登录、axios 加载提示</span>
+  </div>
+</div>
+</body>
+</html>
