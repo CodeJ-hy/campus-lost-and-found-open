@@ -1,0 +1,36 @@
+:root {
+  --brand: #4f46e5;
+  --brand-light: #6366f1;
+  --brand-dark: #4338ca;
+  --bg: #f5f7fb;
+  --card: #ffffff;
+  --text: #1f2937;
+  --text-muted: #6b7280;
+  --border: #e5e7eb;
+  --radius: 12px;
+  --shadow: 0 4px 16px rgba(79, 70, 229, 0.08);
+}
+
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+a { text-decoration: none; color: inherit; }
+.page-container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+.section-title { font-size: 20px; font-weight: 600; margin: 0 0 16px; display: flex; align-items: center; gap: 8px; }
+.text-muted { color: var(--text-muted); }
+
+/* 覆盖 Element Plus 主色 */
+.el-button--primary { --el-button-bg-color: var(--brand); --el-button-border-color: var(--brand); --el-button-hover-bg-color: var(--brand-light); --el-button-hover-border-color: var(--brand-light); }
+.el-menu--horizontal .el-menu-item.is-active { color: var(--brand) !important; border-bottom-color: var(--brand) !important; }
+.el-pagination.is-background .el-pager li.is-active { background-color: var(--brand) !important; }
+
+/* 空状态占位图 */
+.img-placeholder {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #eef2ff, #e0e7ff); color: #a5b4fc; font-size: 40px;
+}
