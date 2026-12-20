@@ -1,0 +1,27 @@
+校园失物招领系统 · 源码包说明（第16周 / 周报⑤）
+
+一、第16周对应代码文件（周报佐证路径）
+1. backend/src/routes/dashboard.js
+   看板聚合接口：概览数字（用户数、信息数、待审核、已认领、浏览量）+
+   分类数量 / 状态分布 / 近 7 天趋势 / 寻物招领占比 4 组统计。
+2. frontend/src/views/admin/Dashboard.vue
+   后台数据看板页，4 个 ECharts 图表（分类柱状、状态饼图、趋势折线、类型占比饼）。
+3. frontend/src/components/BaseChart.vue
+   图表封装：按需注册 ECharts 模块，容器 ResizeObserver 自适应 resize。
+4. frontend/src/components/ItemCard.vue
+   物品卡片可复用组件，首页列表复用。
+5. frontend/src/router/index.js
+   路由守卫 requireAuth / requireAdmin，未登录回跳登录页，非管理员回首页。
+6. frontend/src/stores/user.js
+   Pinia 用户状态：token 与用户信息持久化 localStorage，login / fetchProfile / logout。
+7. frontend/src/api/dashboard.js
+   看板数据请求封装。
+
+二、运行前准备（本地）
+- 后端：进入 backend/，复制 .env.example 为 .env，填写本机 MySQL 账号密码；
+  npm install 后执行 npm run init-db 初始化数据库，再 npm start（端口 3000）。
+- 前端：进入 frontend/，npm install 后 npm run dev（端口 5173）。
+
+三、包内已排除
+node_modules、dist、backend/uploads、本地 .env、.git 历史均未打包，
+不影响在 GitHub 上重新安装与运行。
